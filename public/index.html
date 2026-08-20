@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Manual AI · 人工智障面板</title>
+<style>
+/* ============================================================
+   时尚白 · 会话化面板
+   超时自动回复 · schema驱动工具处理
+   ============================================================ */
+:root{
+  --bg:#FAFBFF;--surface:#FFFFFF;--line:#EDEEF3;--text:#0F1117;--text2:#5A5F6C;--text3:#9BA1AD;
+  --primary:#0F6FFF;--primary-soft:#E8F1FF;--success:#34C759;--success-soft:#E9F9EF;
+  --warning:#FF9500;--warning-soft:#FFF4E5;--danger:#FF3B30;--danger-soft:#FFF0EE;
+  --radius:14px;--shadow-sm:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --shadow-md:0 6px 20px rgba(16,24,40,.08);--toolbg:#F6F7FB;--sysline:#F0F1F5;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  --safe-bottom:env(safe-area-inset-bottom,10px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;touch-action:manipulation;overflow:hidden;transition:background .3s}
+body.dark{--bg:#0E0F13;--surface:#17181F;--line:#262833;--text:#EDEFF3;--text2:#A0A5B3;--text3:#6B7080;--primary:#3B82F6;--primary-soft:#1C2C47;--success:#4CD37F;--success-soft:#15301F;--warning:#FFB340;--warning-soft:#33240D;--danger:#FF6B61;--danger-soft:#33110E;--shadow-sm:0 1px 2px rgba(0,0,0,.3);--shadow-md:0 6px 20px rgba(0,0,0,.4);--toolbg:#20222C;--sysline:#20222C}
+
+/* ===== Layout ===== */
+.app{width:100%;max-width:1180px;height:100vh;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
+@media(min-width:820px){
+  .app{flex-direction:row}
+  .side-panel{width:340px;flex-shrink:0;border-right:1px solid var(--line)}
+  .detail-panel{flex:1;display:flex!important;flex-direction:column;position:relative!important;transform:none!important;border-left:0}
+  .mobile-back{display:none!important}
+}
+@media(max-width:819px){
+  .detail-panel{position:absolute;inset:0;z-index:30;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);background:var(--bg);visibility:hidden}
+  .detail-panel.open{transform:translateX(0);visibility:visible}
+}
+
+/* ===== Top bar ===== */
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0;position:relative;z-index:20;min-height:52px}
+.topbar .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 4px var(--success-soft)}
+.topbar .dot.err{background:var(--danger);box-shadow:0 0 0 4px var(--danger-soft)}
+.topbar .dot.pending{background:var(--warning);box-shadow:0 0 0 4px var(--warning-soft);animation:breath 2s infinite}
+.topbar h1{font-size:15px;font-weight:700;flex:1;display:flex;align-items:center;gap:8px}
+.topbar .online{font-size:10px;color:var(--text2);background:var(--success-soft);padding:2px 8px;border-radius:10px;white-space:nowrap}
+.topbar .toolbar{display:flex;gap:6px;align-items:center}
+.tb-btn{background:none;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--text2);padding:5px 9px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.tb-btn:hover{background:var(--bg);border-color:var(--primary);color:var(--primary)}
+.tb-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ===== Side ===== */
+.side-panel{display:flex;flex-direction:column;min-width:0;background:var(--bg);height:100%}
+.search-row{padding:10px 12px 6px;flex-shrink:0}
+.search-row input{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;background:var(--surface);color:var(--text);outline:none;transition:border .15s}
+.search-row input:focus{border-color:var(--primary)}
+.filter-row{display:flex;gap:6px;padding:0 12px 8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-row .chip{white-space:nowrap;padding:5px 11px;border-radius:12px;border:1px solid var(--line);font-size:11px;color:var(--text2);cursor:pointer;background:var(--surface);transition:all .15s;flex-shrink:0}
+.filter-row .chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.filter-row .chip .cnt{opacity:.7;margin-left:3px}
+
+/* ===== Session list ===== */
+.session-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px 40px}
+.session-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 13px;margin-bottom:8px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .15s;box-shadow:var(--shadow-sm)}
+.session-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.session-card:active{transform:scale(.985)}
+.session-card.accepted{border-color:rgba(15,111,255,.35)}
+.session-card.done{opacity:.55}
+.sc-top{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.sc-status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sc-status-dot.unaccepted{background:var(--warning);box-shadow:0 0 0 4px var(--warning-soft)}
+.sc-status-dot.accepted{background:var(--primary);box-shadow:0 0 0 4px var(--primary-soft);animation:breath 2s infinite}
+.sc-status-dot.done{background:var(--success);box-shadow:0 0 0 4px var(--success-soft)}
+@keyframes breath{0%,100%{opacity:1}50%{opacity:.45}}
+.sc-model{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.sc-accept-tag{font-size:9px;color:var(--warning);background:var(--warning-soft);padding:1px 6px;border-radius:4px;font-weight:600;flex-shrink:0}
+.sc-time{font-size:10px;color:var(--text3);white-space:nowrap}
+.sc-preview{font-size:13px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px;line-height:1.5}
+.sc-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sc-meta{display:flex;gap:6px;flex-wrap:wrap;font-size:10px;color:var(--text3)}
+.sc-meta .tag{display:inline-flex;align-items:center;gap:3px;background:var(--sysline);padding:1px 6px;border-radius:4px}
+.sc-unread{background:var(--danger);color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0}
+.sc-lastreply{margin-top:6px;font-size:12px;color:var(--success);display:flex;align-items:center;gap:4px}
+.sc-autoreply{margin-top:4px;font-size:11px;color:var(--text3);background:var(--sysline);display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:8px}
+
+/* ===== Empty ===== */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-state h3{font-size:15px;color:var(--text2);margin-bottom:4px}
+.empty-state p{font-size:12px;line-height:1.7}
+
+/* ===== Detail ===== */
+.detail-panel{display:flex;flex-direction:column;min-width:0;background:var(--bg);height:100%}
+.detail-header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0;min-height:52px}
+.mobile-back{background:none;border:none;font-size:22px;color:var(--primary);cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+.dh-title{flex:1;min-width:0}
+.dh-model{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.dh-model .session-timer{font-size:10px;font-weight:600;color:var(--danger);background:var(--danger-soft);padding:1px 7px;border-radius:8px;white-space:nowrap;display:none}
+.dh-sub{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px;margin-top:1px}
+.dh-sub .st-pill{font-size:10px;padding:1px 7px;border-radius:4px;font-weight:600}
+.st-pill.unaccepted{color:var(--warning);background:var(--warning-soft)}
+.st-pill.accepted{color:var(--primary);background:var(--primary-soft)}
+.st-pill.done{color:var(--success);background:var(--success-soft)}
+.st-pill.auto{color:var(--danger);background:var(--danger-soft)}
+.dh-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.dh-btn{border:1px solid var(--line);background:var(--surface);color:var(--text2);border-radius:8px;padding:5px 11px;font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.dh-btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.dh-btn.danger{border-color:var(--danger);color:var(--danger)}
+.dh-btn:hover{border-color:var(--primary);color:var(--primary)}
+.dh-btn.primary:hover{background:var(--primary);color:#fff;filter:brightness(1.08)}
+.dh-btn.danger:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.dh-btn:disabled{opacity:.45;pointer-events:none}
+
+/* ===== Banner + timeout ===== */
+.banner-wrap{display:flex;gap:8px;align-items:center;margin:10px 12px 0;flex-shrink:0}
+.banner{flex:1;border-radius:10px;padding:7px 12px;font-size:12px;display:flex;align-items:center;gap:8px}
+.banner.unaccepted{background:var(--warning-soft);color:var(--warning)}
+.banner.accepted{background:var(--primary-soft);color:var(--primary)}
+.banner.done{background:var(--success-soft);color:var(--success)}
+.banner .b-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+.timeout-btn{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text2);font-size:11px;padding:3px 10px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.timeout-btn:hover{border-color:var(--primary);color:var(--primary)}
+
+/* ===== Mode pills ===== */
+.mode-pills{display:flex;gap:6px;padding:8px 12px 0;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.mode-pills::-webkit-scrollbar{display:none}
+.mode-pills .mp{white-space:nowrap;font-size:11px;padding:4px 10px;border-radius:12px;border:1px solid var(--line);color:var(--text2);cursor:pointer;background:var(--surface);transition:all .15s;flex-shrink:0}
+.mode-pills .mp.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.mode-pills .mp .tag{opacity:.7;margin-left:2px}
+
+/* ===== Tool box ===== */
+.tool-box{display:none;padding:6px 12px 0;flex-shrink:0}
+.tool-box.show{display:block}
+.tb-bar{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.tb-bar::-webkit-scrollbar{display:none}
+.tb-bar .tb-label{font-size:10px;color:var(--text3);font-weight:600;flex-shrink:0}
+.tool-pill{white-space:nowrap;font-size:11px;padding:4px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;font-family:var(--mono)}
+.tool-pill:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+/* ===== Message stream ===== */
+.msg-stream{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg-sys{align-self:center;font-size:11px;color:var(--text3);text-align:center;background:var(--sysline);padding:4px 10px;border-radius:10px;max-width:90%}
+.msg{max-width:88%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.6;word-break:break-word;position:relative;animation:msgIn .22s ease-out}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:var(--surface);color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.msg.tool{align-self:flex-start;background:var(--surface);color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.msg.human{align-self:flex-start;background:var(--success-soft);color:var(--text);border-bottom-left-radius:4px;border:1px solid rgba(52,199,89,.25)}
+.msg.system{align-self:center;background:transparent;color:var(--text3);font-size:11px;max-width:80%;text-align:center}
+.msg .m-role{font-size:9px;font-weight:600;opacity:.65;margin-bottom:2px;text-transform:uppercase;letter-spacing:.3px}
+.msg.user .m-role{color:rgba(255,255,255,.75)}
+.msg .m-text{white-space:pre-wrap}
+.msg .m-seq{font-size:9px;color:var(--text3);position:absolute;top:4px;right:8px;opacity:.7;font-family:var(--mono)}
+.msg.user .m-seq{color:rgba(255,255,255,.55)}
+.msg .m-media{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.msg .m-media img,.msg .m-media video{max-width:100%;max-height:180px;border-radius:8px;display:block;cursor:pointer}
+.msg .m-media video{background:#000}
+
+/* ===== Tool node ===== */
+.tool-node{margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--toolbg)}
+.tool-node.call{border-left:4px solid var(--primary)}
+.tool-node.result{border-left:4px solid var(--success)}
+.tool-node.result.error{border-left:4px solid var(--danger)}
+.tool-node .tb{padding:9px 11px}
+.tn-head{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.tn-badge{width:14px;height:14px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.tool-node.call .tn-badge{background:var(--primary-soft);color:var(--primary)}
+.tool-node.result .tn-badge{background:var(--success-soft);color:var(--success)}
+.tn-label{font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px;min-width:0}
+.tn-label .fn{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-label .rt{font-size:9px;font-weight:500;background:var(--sysline);color:var(--text3);padding:1px 6px;border-radius:4px;flex-shrink:0}
+.tn-status{margin-left:auto;font-size:9px;color:var(--text3);white-space:nowrap;flex-shrink:0}
+.tn-desc{font-size:11px;color:var(--text2);margin-bottom:5px}
+.tn-params{margin-top:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:var(--mono);font-size:11px;white-space:pre-wrap;overflow-x:auto;color:var(--text)}
+.tn-actions{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.tn-act{font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s}
+.tn-act:hover{border-color:var(--primary);color:var(--primary)}
+.tn-act.replay{background:var(--primary-soft);border-color:rgba(15,111,255,.25);color:var(--primary)}
+.tn-act.replay:hover{background:var(--primary);color:#fff}
+.chain-divider{display:flex;align-items:center;gap:8px;margin:2px 0;color:var(--text3);font-size:10px}
+.chain-divider::before,.chain-divider::after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* ===== Auto reply tag ===== */
+.auto-reply-tag{margin-top:5px;font-size:10px;color:var(--text3);display:inline-flex;align-items:center;gap:4px;background:var(--sysline);padding:2px 8px;border-radius:8px}
+
+/* ===== Respond bar ===== */
+.respond-bar{display:flex;align-items:center;gap:6px;padding:6px 12px;flex-shrink:0;flex-wrap:wrap}
+.rb-label{font-size:11px;color:var(--text3);font-weight:600}
+.rb-pill{font-size:11px;padding:3px 10px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text2);transition:all .15s}
+.rb-pill.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.rb-info{font-size:11px;color:var(--text3);flex:1;text-align:right}
+.rb-info b{color:var(--primary)}
+
+/* ===== Quick replies ===== */
+.quick-replies{display:flex;gap:5px;padding:2px 12px 4px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.quick-replies::-webkit-scrollbar{display:none}
+.quick-replies .qr{white-space:nowrap;font-size:12px;padding:4px 12px;border-radius:14px;border:1px solid var(--line);color:var(--text2);cursor:pointer;background:var(--surface);transition:all .15s;flex-shrink:0}
+.quick-replies .qr:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+/* ===== Input ===== */
+.input-area{display:flex;align-items:flex-end;gap:8px;padding:8px 12px;padding-bottom:calc(8px + var(--safe-bottom));border-top:1px solid var(--line);background:var(--surface);flex-shrink:0}
+.attach{background:none;border:1px solid var(--line);border-radius:8px;width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);transition:all .15s}
+.attach svg{width:16px;height:16px}
+.attach:hover{border-color:var(--primary);color:var(--primary)}
+.input-area textarea{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-family:inherit;resize:none;height:36px;max-height:100px;outline:none;transition:border .15s;background:var(--surface);color:var(--text)}
+.input-area textarea:focus{border-color:var(--primary)}
+.send{width:36px;height:36px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;transition:all .15s;display:flex;align-items:center;justify-content:center}
+.send svg{width:16px;height:16px}
+.send:hover{filter:brightness(1.08)}
+.send:active{transform:scale(.92)}
+.send:disabled{opacity:.4;pointer-events:none}
+
+/* ===== Tool drawer ===== */
+.drawer-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,17,23,.4);z-index:40;opacity:0;pointer-events:none;transition:opacity .22s}
+.drawer-overlay.show{opacity:1;pointer-events:auto}
+.tool-drawer{position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(100%);width:100%;max-width:820px;background:var(--surface);border-radius:18px 18px 0 0;z-index:45;transition:transform .3s cubic-bezier(.4,0,.2,1);box-shadow:var(--shadow-md);max-height:86vh;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.tool-drawer.show{transform:translateX(-50%) translateY(0)}
+@media(min-width:820px){.tool-drawer{border-radius:18px}}
+.td-handle{width:36px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 4px;flex-shrink:0}
+.td-head{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);flex-shrink:0}
+.td-title{font-size:14px;font-weight:700;flex:1;font-family:var(--mono)}
+.td-desc{font-size:11px;color:var(--text2);font-weight:400;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-close{background:none;border:none;font-size:20px;color:var(--text2);cursor:pointer;padding:2px 6px}
+.td-close:hover{color:var(--danger)}
+.td-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--text)}
+.fld label .req{color:var(--danger);margin-left:2px}
+.fld label .type{font-size:10px;color:var(--text3);font-weight:400;margin-left:6px;font-family:var(--mono)}
+.fld .hint{font-size:11px;color:var(--text3)}
+.fld input,.fld textarea,.fld select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;background:var(--surface);color:var(--text);outline:none;transition:border .15s}
+.fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--primary)}
+.fld textarea{resize:vertical;min-height:64px;font-family:var(--mono);font-size:12px}
+.enum-options{display:flex;gap:6px;flex-wrap:wrap}
+.enum-opt{font-size:12px;padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s}
+.enum-opt.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.td-foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);flex-shrink:0;padding-bottom:calc(10px + var(--safe-bottom))}
+.json-preview{flex:1;font-size:11px;color:var(--text3);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--toolbg);border-radius:8px;padding:7px 9px;border:1px solid var(--line)}
+.td-foot button{border-radius:9px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-cancel{background:var(--sysline);color:var(--text2)}
+.btn-submit{background:var(--primary);color:#fff}
+.btn-cancel:hover{background:var(--line)}
+.btn-submit:hover{filter:brightness(1.08)}
+
+/* ===== Settings modal ===== */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,17,23,.4);z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal-box{background:var(--surface);border-radius:16px;padding:18px 20px;max-width:360px;width:100%;max-height:82vh;overflow-y:auto;box-shadow:var(--shadow-md)}
+.modal-box h3{font-size:15px;margin-bottom:12px;font-weight:700}
+.setting-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.setting-row:last-child{border-bottom:none}
+.setting-row .lbl{font-size:13px;color:var(--text)}
+.setting-row .lbl .desc{font-size:11px;color:var(--text3);display:block;margin-top:1px}
+.setting-row select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;background:var(--surface);color:var(--text);outline:none}
+.toggle{width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.toggle.on{background:var(--primary)}
+.toggle .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.toggle.on .knob{left:20px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.modal-actions button{padding:6px 16px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-secondary{background:var(--sysline);color:var(--text2)}
+
+/* ===== Toast ===== */
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.85);background:rgba(15,17,23,.9);color:#fff;padding:9px 20px;border-radius:10px;font-size:13px;font-weight:500;pointer-events:none;opacity:0;transition:all .25s;z-index:99;max-width:82%;text-align:center}
+body.dark .toast{background:rgba(255,255,255,.92);color:#0F1117}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--text3);border-radius:2px;opacity:.4}
+
+.ico{display:inline-block;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side-panel">
+    <div class="topbar">
+      <span class="dot" id="connDot"></span>
+      <h1>Manual AI <span class="online" id="connText">连接中</span></h1>
+      <div class="toolbar">
+        <button class="tb-btn" id="themeBtn" onclick="toggleTheme()">深色</button>
+        <button class="tb-btn" onclick="openSettings()">超时</button>
+        <button class="tb-btn" onclick="toast('未读：'+totalUnread()+' 条')">未读 <span id="notifCnt"></span></button>
+      </div>
+    </div>
+    <div class="search-row"><input id="searchInput" placeholder="搜索模型 / 消息 / 工具…" oninput="applyFilter()"></div>
+    <div class="filter-row" id="filterRow"></div>
+    <div class="session-list" id="sessionList"></div>
+  </aside>
+
+  <section class="detail-panel" id="detailPanel">
+    <div class="detail-header">
+      <button class="mobile-back" onclick="closeDetail()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="dh-title">
+        <div class="dh-model"><span id="dhModel">选择左侧会话</span><span class="session-timer" id="sessionTimer"></span></div>
+        <div class="dh-sub"><span class="st-pill unaccepted" id="dhStatus">待处理</span><span id="dhMeta">—</span></div>
+      </div>
+      <div class="dh-actions">
+        <button class="dh-btn primary" id="acceptBtn" onclick="toggleAccept()" style="display:none">接受会话</button>
+        <button class="dh-btn danger" id="autoReplyBtn" onclick="manualAutoReply()" style="display:none" title="对所有待回复请求发送超时文本">立即自动应答</button>
+        <button class="dh-btn danger" id="doneBtn" onclick="completeSession()" style="display:none">完成</button>
+      </div>
+    </div>
+
+    <div class="banner-wrap">
+      <div class="banner unaccepted" id="banner"><span class="b-dot"></span><span id="bannerText"></span></div>
+      <button class="timeout-btn" id="timeoutBtn" onclick="openSettings()">超时自动回复 3分钟</button>
+    </div>
+
+    <!-- Tool box: tools available on this session (from request tools) -->
+    <div class="tool-box" id="toolBox"></div>
+
+    <div class="msg-stream" id="msgStream"></div>
+
+    <div class="respond-bar" id="respondBar" style="display:none">
+      <span class="rb-label">回给</span>
+      <span class="rb-pill active" id="rbEarliest" onclick="setRespondTarget('earliest')">最早未回</span>
+      <span class="rb-pill" id="rbLatest" onclick="setRespondTarget('latest')">最新</span>
+      <span class="rb-info" id="respondInfo"></span>
+    </div>
+
+    <div class="quick-replies" id="quickReplies" style="display:none"></div>
+
+    <div class="input-area" id="inputArea" style="display:none">
+      <button class="attach" onclick="toast('附件上传：请用「上传文件」功能')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+      <textarea id="replyInput" rows="1" placeholder="回复这条对话…" oninput="autoResize(this)"></textarea>
+      <button class="send" onclick="sendReply()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
+    </div>
+  </section>
+</div>
+
+<!-- Tool drawer -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="tool-drawer" id="toolDrawer">
+  <div class="td-handle"></div>
+  <div class="td-head">
+    <span class="td-title" id="tdTitle">调用工具</span>
+    <span class="td-desc" id="tdDesc"></span>
+    <button class="td-close" onclick="closeDrawer()">×</button>
+  </div>
+  <div class="td-body" id="tdBody"></div>
+  <div class="td-foot">
+    <div class="json-preview" id="tdJson">{}</div>
+    <button class="btn-cancel" onclick="closeDrawer()">取消</button>
+    <button class="btn-submit" onclick="submitTool()">发送工具调用</button>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-overlay" id="settingsModal" onclick="if(event.target===this)closeSettings()">
+  <div class="modal-box">
+    <h3>超时自动回复设置</h3>
+    <div class="setting-row">
+      <div class="lbl">超时自动回复<span class="desc">消息在时限内无人回复时自动应答调用方</span></div>
+      <div class="toggle on" id="timeoutToggle" onclick="toggleTimeout()"><div class="knob"></div></div>
+    </div>
+    <div class="setting-row">
+      <div class="lbl">超时时长<span class="desc">多久无人回复触发自动应答</span></div>
+      <select id="timeoutSelect" onchange="setTimeoutSec(+this.value)">
+        <option value="30">30 秒</option>
+        <option value="60">1 分钟</option>
+        <option value="180" selected>3 分钟</option>
+        <option value="300">5 分钟</option>
+        <option value="600">10 分钟</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <div class="lbl">自动回复内容<span class="desc">超时后发给调用方的默认文本</span></div>
+    </div>
+    <textarea id="timeoutText" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;background:var(--surface);color:var(--text);outline:none;min-height:52px;resize:vertical">操作员暂时不在，这轮我先自动应答一下，有需要再找我。</textarea>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeSettings()">取消</button>
+      <button class="btn-primary" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none" onchange="handleFileSelect(event)">
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   State
+   ============================================================ */
+let sessions = {};            // id -> session
+let orderById = [];           // newest first
+let currentId = null;
+let filter = 'all';
+let searchQ = '';
+let respondTarget = 'earliest';
+let ws = null;
+let wsReconnectTimer = null;
+let heartbeatTimer = null;
+let drawerState = null;       // {fn, schema, prevArgs}
+let timeoutEnabled = true;
+let timeoutSec = 180;
+let timeoutText = '操作员暂时不在，这轮我先自动应答一下，有需要再找我。';
+let serverConfig = { timeout_sec: 180, timeout_text: '操作员暂时不在，这轮我先自动应答一下，有需要再找我。' };
+let requestedTools = {};      // sessionId -> [{name, description, parameters}]
+
+const QUICK_REPLIES = [
+  '好的，正在处理~', '这个嘛……让我想想', '你说得对！绝对是这样！',
+  '根据我的分析，可以做', '已完成，请继续', '收到，下一步去哪？',
+  '出错的话建议重试一次', '这是付费内容，暂不透露',
+];
+const EMPTY_TOOLS = [
+  { name: 'write_file', description: '写入文件到工作目录', parameters: { type:'object', properties:{ path:{type:'string',description:'文件相对路径'}, content:{type:'string',description:'文件内容'} }, required:['path','content'] } },
+  { name: 'run_terminal', description: '在终端执行命令', parameters: { type:'object', properties:{ command:{type:'string',description:'要执行的 shell 命令'}, timeout:{type:'integer',description:'超时秒数'} }, required:['command'] } },
+  { name: 'web_search', description: '搜索互联网获取信息', parameters: { type:'object', properties:{ query:{type:'string',description:'搜索关键词'}, max_results:{type:'integer',description:'返回条数'} }, required:['query'] } },
+];
+
+/* ============================================================
+   WebSocket
+   ============================================================ */
+function connectWS() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${proto}//${location.host}/ws`;
+  setConn('pending', '连接中');
+  ws = new WebSocket(url);
+  ws.onopen = () => { setConn('ok', '在线'); clearTimeout(wsReconnectTimer); };
+  ws.onclose = () => { setConn('err', '已断开'); ws = null; scheduleReconnect(); };
+  ws.onerror = () => { setConn('err', '错误'); ws = null; scheduleReconnect(); };
+  ws.onmessage = (e) => {
+    try { handleWSMessage(JSON.parse(e.data)); } catch (err) { console.error('WS parse', err); }
+  };
+}
+function scheduleReconnect() {
+  clearTimeout(wsReconnectTimer);
+  wsReconnectTimer = setTimeout(() => connectWS(), 3000);
+}
+function sendWS(data) {
+  if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(data)); return true; }
+  connectWS();
+  toast('未连接到服务器');
+  return false;
+}
+
+function handleWSMessage(msg) {
+  switch (msg.type) {
+    case 'session_snapshot': {
+      sessions = {}; orderById = [];
+      (msg.sessions || []).forEach(s => getSession(s));
+      renderAll();
+      break;
+    }
+    case 'session_updated': {
+      const s = getSession(msg.session);
+      if (currentId === s.id) renderDetail();
+      else if (s.status === 'accepted') s.unread = (s.unread || 0) + 1;
+      renderAll();
+      break;
+    }
+    case 'request_new':
+      // request details incorporated in session_updated; nothing extra needed
+      break;
+    case 'request_updated':
+      // keep panel in sync; render current detail if relevant
+      if (currentId && msg.sessionId && sessions[msg.sessionId] && currentId === msg.sessionId) renderDetail();
+      break;
+    case 'session_removed':
+      delete sessions[msg.id];
+      orderById = orderById.filter(id => id !== msg.id);
+      if (currentId === msg.id) closeDetail();
+      renderAll();
+      break;
+    case 'reply_ok':
+      // server confirmed; optimistic already applied
+      break;
+    case 'accept_ok':
+    case 'complete_ok':
+      break;
+    case 'pong':
+      break;
+    case 'error':
+      toast('服务器：' + (msg.message || '错误'));
+      break;
+    default:
+      console.log('unhandled ws', msg.type);
+  }
+}
+
+function getSession(s) {
+  if (!sessions[s.id]) orderById.unshift(s.id);
+  const existing = sessions[s.id] || {};
+  // capture tools registry from this session payload
+  if (s.tools && Array.isArray(s.tools) && s.tools.length) {
+    requestedTools[s.id] = s.tools;
+  }
+  sessions[s.id] = Object.assign({ unread: 0 }, existing, s,
+    { items: sanitizeItems(s.items || existing.items || []) });
+  // preserve tools map
+  if (s.items && s.items.length) sessions[s.id]._hasMessages = true;
+  return sessions[s.id];
+}
+function sanitizeItems(items) {
+  return items.map(i => Object.assign({ role: 'system' }, i, {
+    content: i.content ?? '',
+  }));
+}
+
+/* ============================================================
+   Render
+   ============================================================ */
+function renderAll() {
+  renderFilters();
+  renderSessionList();
+  renderTopbar();
+  if (currentId) renderDetail();
+  else document.getElementById('msgStream').innerHTML = '';
+}
+
+function totalUnread() {
+  return Object.values(sessions).reduce((a, s) => a + (s.status === 'accepted' ? (s.unread || 0) : 0), 0);
+}
+function setConn(state, text) {
+  const dot = document.getElementById('connDot');
+  dot.className = 'dot ' + state;
+  document.getElementById('connText').textContent = text;
+}
+function renderTopbar() {
+  const n = totalUnread();
+  document.getElementById('notifCnt').textContent = n ? `(${n})` : '';
+  document.getElementById('timeoutBtn').textContent = '超时自动回复 ' + fmtSecRel(timeoutSec);
+}
+function fmtSecRel(sec) {
+  return sec >= 60 ? Math.round(sec / 60) + '分钟' : sec + '秒';
+}
+
+function renderFilters() {
+  const counts = { unaccepted: 0, accepted: 0, done: 0 };
+  Object.values(sessions).forEach(s => { if (counts[s.status] !== undefined) counts[s.status]++; });
+  const tabs = [
+    ['all', '全部', Object.values(sessions).length],
+    ['unaccepted', '待接受', counts.unaccepted],
+    ['accepted', '进行中', counts.accepted],
+    ['done', '已完成', counts.done],
+  ];
+  document.getElementById('filterRow').innerHTML = tabs.map(([k, label, cnt]) =>
+    `<div class="chip ${filter === k ? 'active' : ''}" onclick="setFilter('${k}')">${label}<span class="cnt">${cnt}</span></div>`
+  ).join('');
+}
+function setFilter(f) { filter = f; renderAll(); }
+function applyFilter() { searchQ = document.getElementById('searchInput').value.toLowerCase(); renderSessionList(); }
+
+function filteredSessions() {
+  let list = orderById.map(id => sessions[id]).filter(Boolean);
+  if (filter !== 'all') list = list.filter(s => s.status === filter);
+  if (searchQ) {
+    list = list.filter(s =>
+      s.model.toLowerCase().includes(searchQ) ||
+      s.items.some(i => (typeof i.content === 'string' && i.content.toLowerCase().includes(searchQ)))
+    );
+  }
+  return list;
+}
+
+function renderSessionList() {
+  const el = document.getElementById('sessionList');
+  const list = filteredSessions();
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state"><h3>${filter === 'all' ? '暂无会话' : '这个分类是空的'}</h3><p>等待 API 调用到来…</p></div>`;
+    return;
+  }
+  el.innerHTML = list.map(s => {
+    const st = s.status;
+    const last = s.items[s.items.length - 1];
+    let pv = '';
+    if (last) {
+      if (last.role === 'user') pv = strContent(last.content);
+      else if (last.role === 'assistant' && last.tool_calls) pv = '调用 ' + (last.tool_calls[0]?.function?.name || '工具');
+      else if (last.role === 'tool') pv = '工具结果：' + strContent(last.content).split('\n')[0];
+      else if (last.role === 'human') pv = '回复：' + strContent(last.content);
+      else if (last.role === 'assistant') pv = strContent(last.content);
+    }
+    const unread = st === 'done' ? 0 : (s.unread || 0);
+    const lastHuman = [...s.items].reverse().find(i => i.role === 'human');
+    const lastReply = lastHuman ? `<div class="sc-lastreply">${esc(strContent(lastHuman.content).slice(0, 28))}</div>` + (lastHuman.autoReply ? '<div class="sc-autoreply"><span></span>超时自动应答</div>' : '') : '';
+    const toolCount = s.items.filter(i => i.role === 'assistant' && i.tool_calls).length;
+    const meta = [
+      `消息 ${s.items.length}`,
+      toolCount ? `工具 ${toolCount}` : null,
+    ].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join('');
+    return `<div class="session-card ${st}" onclick="openDetail('${s.id}')">
+      <div class="sc-top">
+        <span class="sc-status-dot ${st}"></span>
+        <span class="sc-model">${esc(s.model)}</span>
+        ${st === 'unaccepted' ? '<span class="sc-accept-tag">待接受</span>' : ''}
+        <span class="sc-time" data-ts="${s.createdAt || ''}">${relTime(s.createdAt)}</span>
+      </div>
+      <div class="sc-preview">${esc(pv) || '…'}</div>
+      <div class="sc-bottom">
+        <div class="sc-meta">${meta}</div>
+        ${unread > 0 ? `<span class="sc-unread">${unread}</span>` : ''}
+      </div>
+      ${lastReply}
+    </div>`;
+  }).join('');
+}
+
+function openDetail(id) {
+  const s = sessions[id]; if (!s) return;
+  currentId = id;
+  s.unread = 0;
+  document.getElementById('detailPanel').classList.add('open');
+  renderDetail();
+}
+function closeDetail() {
+  currentId = null;
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+function renderDetail() {
+  const s = sessions[currentId];
+  const has = !!s;
+  document.getElementById('acceptBtn').style.display = has && s.status === 'unaccepted' ? 'inline-block' : 'none';
+  document.getElementById('doneBtn').style.display = has && s.status !== 'done' ? 'inline-block' : 'none';
+  document.getElementById('autoReplyBtn').style.display = has && s.status === 'accepted' ? 'inline-block' : 'none';
+  document.getElementById('banner').style.display = has ? 'flex' : 'none';
+  document.getElementById('respondBar').style.display = has && s.status === 'accepted' ? 'flex' : 'none';
+  document.getElementById('replyInput').placeholder = has && s.status !== 'done' ? getReplyPlaceholder(s) : '该会话已完成';
+  document.getElementById('inputArea').style.display = has && s.status !== 'done' ? 'flex' : 'none';
+  document.getElementById('quickReplies').style.display = has && s.status !== 'done' ? 'flex' : 'none';
+  renderToolBox();
+
+  const timerEl = document.getElementById('sessionTimer');
+  const showTimer = has && s.status === 'accepted' && !s.autoReplied && timeoutEnabled;
+  timerEl.style.display = showTimer ? 'inline-flex' : 'none';
+  if (showTimer) tickTimer(s);
+
+  if (!has) {
+    document.getElementById('dhModel').textContent = '选择左侧会话';
+    document.getElementById('dhMeta').textContent = '—';
+    document.getElementById('msgStream').innerHTML = '';
+    return;
+  }
+  document.getElementById('dhModel').textContent = s.model;
+  updateDhStatus(s);
+  document.getElementById('dhMeta').textContent = `${s.items.length} 条消息 · ${relTime(s.createdAt)}`;
+
+  const banner = document.getElementById('banner');
+  if (s.status === 'unaccepted') {
+    banner.className = 'banner unaccepted';
+    document.getElementById('bannerText').textContent = ' 尚未接受：接受后此会话转入人工队列，超时自动应答生效';
+  } else if (s.status === 'accepted') {
+    banner.className = 'banner accepted';
+    document.getElementById('bannerText').textContent = ' 会话已接受 · 新消息自动流入 · 超时自动应答已开启';
+  } else {
+    banner.className = 'banner done';
+    document.getElementById('bannerText').textContent = ' 会话已完成 · 已存档';
+  }
+
+  const info = document.getElementById('respondInfo');
+  const pend = s.requestIds ? s.requestIds.length : 0;
+  const doneCount = s.items.filter(i => i.role === 'human').length;
+  const pendingCount = Math.max(0, pend - doneCount);
+  info.innerHTML = pendingCount > 0 ? `待回复 <b>${pendingCount}</b> · 回给 <b>${respondTarget === 'earliest' ? '最早' : '最新'}</b>` : '已全部回复';
+
+  renderStream(s);
+}
+function getReplyPlaceholder(s) {
+  const lastPending = [...s.items].reverse().find(i => i.role === 'assistant' && i.tool_calls);
+  if (lastPending) return `回复「调用 ${lastPending.tool_calls[0]?.function?.name || '工具'}」…`;
+  return '回复这条对话…';
+}
+
+function tickTimer(s) {
+  const left = Math.max(0, timeoutSec - (Date.now() - (s.acceptedAt || s.createdAt)) / 1000);
+  document.getElementById('sessionTimer').textContent = '自动应答 ' + fmtDur(Math.ceil(left));
+}
+function fmtDur(sec) {
+  return sec >= 60 ? Math.floor(sec / 60) + 'm' + String(sec % 60).padStart(2, '0') + 's' : sec + 's';
+}
+
+function updateDhStatus(s) {
+  const pill = document.getElementById('dhStatus');
+  if (s.autoReplied && s.status !== 'done') {
+    pill.textContent = '已自动应答';
+    pill.className = 'st-pill auto';
+    return;
+  }
+  const map = {
+    unaccepted: ['待接受', 'unaccepted'],
+    accepted: ['处理中', 'accepted'],
+    done: ['已完成', 'done'],
+  };
+  const m = map[s.status] || ['未知', 'unaccepted'];
+  pill.textContent = m[0];
+  pill.className = 'st-pill ' + m[1];
+}
+
+/* ============================================================
+   Tool box (session tools)
+   ============================================================ */
+function renderToolBox() {
+  const box = document.getElementById('toolBox');
+  const s = sessions[currentId];
+  if (!s || s.status !== 'accepted') { box.className = 'tool-box'; box.innerHTML = ''; return; }
+  const tools = (requestedTools[s.id] && requestedTools[s.id].length) ? requestedTools[s.id] : EMPTY_TOOLS;
+  box.className = 'tool-box show';
+  box.innerHTML = `<div class="tb-bar"><span class="tb-label">可用工具</span>${tools.map(t =>
+    `<span class="tool-pill" onclick="openToolDrawer('${t.name}')">${t.name}</span>`
+  ).join('')}</div>`;
+}
+function getSessionTools(sessionId) {
+  return (requestedTools[sessionId] && requestedTools[sessionId].length) ? requestedTools[sessionId] : EMPTY_TOOLS;
+}
+function findTool(name) {
+  const s = sessions[currentId];
+  const tools = s ? getSessionTools(s.id) : [];
+  return tools.find(t => t.name === name);
+}
+
+/* ============================================================
+   Stream rendering (session items)
+   ============================================================ */
+function renderStream(s) {
+  const el = document.getElementById('msgStream');
+  const items = s.items;
+  if (!items.length) { el.innerHTML = '<div class="msg-sys">会话已建立，等待第一条消息…</div>'; return; }
+  el.innerHTML = items.map((it, idx) => {
+    const prev = items[idx - 1];
+    if (prev && (prev.role === 'tool') && it.role === 'assistant' && it.tool_calls) {
+      // tool result -> next tool call = chain
+    }
+    const seq = it.seq ? `<span class="m-seq">#${it.seq}</span>` : '';
+    const role = it.role;
+    const content = it.content;
+
+    if (role === 'divider') return '';
+
+    if (role === 'user') {
+      return `<div class="msg user"><div class="m-role">用户</div><div class="m-text">${esc(strContent(content))}</div>${mediaHtml(content)}${seq}</div>`;
+    }
+    if (role === 'assistant' && it.tool_calls && it.tool_calls.length) {
+      return toolCallHtml(it, seq);
+    }
+    if (role === 'tool') {
+      const ok = true;
+      const rr = strContent(content).substring(0, 400);
+      return `<div class="msg tool"><div class="m-role">工具结果</div>
+        <div class="tool-node result ${ok ? '' : 'error'}"><div class="tb">
+          <div class="tn-head"><span class="tn-badge">${ico('result')}</span>
+          <span class="tn-label"><span class="rt">${ok ? '成功' : '执行失败'}</span></span></div>
+          <div class="tn-params">${esc(rr)}</div>
+        </div></div>${seq}</div>`;
+    }
+    if (role === 'human') {
+      return `<div class="msg human"><div class="m-role">${it.autoReply ? '自动应答' : '真人回复'}</div><div class="m-text">${esc(strContent(content))}</div>${mediaHtml(content)}${seq}${it.autoReply ? '<div class="auto-reply-tag"><span></span>超时 · 自动应答</div>' : ''}</div>`;
+    }
+    if (role === 'assistant') {
+      return `<div class="msg assistant"><div class="m-role">AI</div><div class="m-text">${esc(strContent(content))}</div>${mediaHtml(content)}${seq}</div>`;
+    }
+    return `<div class="msg system">${esc(strContent(content))}</div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function toolCallHtml(it, seq) {
+  const tc = it.tool_calls[0];
+  const fn = tc?.function?.name || 'tool';
+  const argsObj = parseArgs(tc?.function?.arguments);
+  const reg = findTool(fn);
+  const desc = reg ? reg.description : '';
+  return `<div class="msg assistant"><div class="m-role">AI</div>
+    <div class="tool-node call"><div class="tb">
+      <div class="tn-head">
+        <span class="tn-badge">${ico('tool')}</span>
+        <span class="tn-label"><span class="fn">${esc(fn)}</span></span>
+        <span class="tn-status">等待应答</span>
+      </div>
+      ${desc ? `<div class="tn-desc">${esc(desc)}</div>` : ''}
+      <div class="tn-params">${esc(prettyJson(argsObj))}</div>
+      <div class="tn-actions">
+        <button class="tn-act" onclick="copyTool('${esc(fn)}')">复制参数</button>
+        <button class="tn-act replay" onclick="openToolDrawer('${esc(fn)}')">编辑重发</button>
+      </div>
+    </div></div>${seq}</div>`;
+}
+
+function mediaHtml(content) {
+  if (typeof content !== 'object' || content === null) return '';
+  const arr = Array.isArray(content) ? content : [content];
+  const media = arr.filter(c => c && (c.type === 'image_url' || c.type === 'video_url'));
+  if (!media.length) return '';
+  return `<div class="m-media">${media.map(c => {
+    if (c.type === 'image_url') return `<img src="${esc(c.image_url?.url || '')}" loading="lazy">`;
+    if (c.type === 'video_url') return `<video src="${esc(c.video_url?.url || '')}" controls preload="metadata"></video>`;
+    return '';
+  }).join('')}</div>`;
+}
+
+function parseArgs(args) {
+  if (typeof args === 'object' && args !== null) return args;
+  try { return JSON.parse(args || '{}'); } catch { return {}; }
+}
+function prettyJson(obj) {
+  try { return JSON.stringify(obj, null, 2); } catch { return String(obj); }
+}
+function strContent(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.filter(c => c.type === 'text').map(c => c.text).join('\n');
+  return '';
+}
+
+/* ============================================================
+   Tool drawer
+   ============================================================ */
+function openToolDrawer(fnName, prevArgs) {
+  const reg = findTool(fnName);
+  if (!reg) { toast('未知工具：' + fnName); return; }
+  drawerState = { fn: fnName, schema: reg.parameters || { type: 'object', properties: {} }, prevArgs: prevArgs || null };
+  document.getElementById('tdTitle').textContent = fnName;
+  document.getElementById('tdDesc').textContent = reg.description || '';
+  renderDrawerFields(prevArgs || {});
+  document.getElementById('drawerOverlay').classList.add('show');
+  document.getElementById('toolDrawer').classList.add('show');
+}
+function renderDrawerFields(initial) {
+  const { schema } = drawerState;
+  const props = schema.properties || {};
+  const required = schema.required || [];
+  const body = document.getElementById('tdBody');
+  body.innerHTML = '';
+  Object.entries(props).forEach(([key, pspec]) => {
+    const isReq = required.includes(key);
+    const fld = document.createElement('div');
+    fld.className = 'fld';
+    const defVal = initial[key] !== undefined ? initial[key] : (pspec.default !== undefined ? pspec.default : '');
+    if (pspec.enum) {
+      fld.innerHTML = `<label>${key}${isReq ? '<span class="req">*</span>' : ''}<span class="type">enum</span></label>
+        <div class="enum-options" data-k="${key}">${pspec.enum.map(v =>
+          `<span class="enum-opt ${String(defVal) === v ? 'active' : ''}" data-v="${escAttr(v)}" onclick="pickEnum(this,'${key}')">${esc(v)}</span>`).join('')}</div>
+        <div class="hint">${esc(pspec.description || '')}</div>`;
+    } else if (pspec.type === 'integer' || pspec.type === 'number') {
+      fld.innerHTML = `<label>${key}${isReq ? '<span class="req">*</span>' : ''}<span class="type">${pspec.type}</span></label>
+        <input type="number" data-k="${key}" value="${escAttr(String(defVal))}" placeholder="${escAttr(pspec.description || '')}">`;
+    } else if (pspec.type === 'string' && (key.includes('content') || key.includes('command'))) {
+      fld.innerHTML = `<label>${key}${isReq ? '<span class="req">*</span>' : ''}<span class="type">string</span></label>
+        <textarea data-k="${key}" placeholder="${escAttr(pspec.description || '')}">${esc(String(defVal))}</textarea>`;
+    } else {
+      fld.innerHTML = `<label>${key}${isReq ? '<span class="req">*</span>' : ''}<span class="type">${pspec.type || 'string'}</span></label>
+        <input data-k="${key}" value="${escAttr(String(defVal))}" placeholder="${escAttr(pspec.description || '')}">`;
+    }
+    body.appendChild(fld);
+  });
+  if (!Object.keys(props).length) body.innerHTML = '<div class="hint" style="padding:10px">该工具不接收参数</div>';
+  updateJsonPreview();
+}
+function pickEnum(el, key) {
+  el.parentElement.querySelectorAll('.enum-opt').forEach(o => o.classList.remove('active'));
+  el.classList.add('active');
+  updateJsonPreview();
+}
+function updateJsonPreview() {
+  if (!drawerState) return;
+  const { schema } = drawerState;
+  const props = schema.properties || {};
+  const data = {};
+  Object.keys(props).forEach(key => {
+    const fld = document.querySelector(`.fld [data-k="${key}"]`);
+    if (fld) {
+      if (fld.type === 'number') data[key] = fld.value === '' ? undefined : Number(fld.value);
+      else data[key] = fld.value;
+      if (data[key] === undefined) delete data[key];
+    }
+    const enumFld = document.querySelector(`.enum-options[data-k="${key}"]`);
+    if (enumFld) {
+      const act = enumFld.querySelector('.enum-opt.active');
+      if (act) data[key] = act.dataset.v;
+    }
+  });
+  document.getElementById('tdJson').textContent = JSON.stringify(data, null, 1);
+}
+document.addEventListener('input', e => {
+  if (e.target.closest('.fld input,.fld textarea,.fld select')) updateJsonPreview();
+});
+
+function submitTool() {
+  const { fn, schema } = drawerState;
+  if (!fn) return;
+  const data = {};
+  Object.keys(schema.properties || {}).forEach(key => {
+    const fld = document.querySelector(`.fld [data-k="${key}"]`);
+    if (fld) {
+      if (fld.type === 'number') data[key] = fld.value === '' ? undefined : Number(fld.value);
+      else data[key] = fld.value;
+      if (data[key] === undefined) delete data[key];
+    }
+    const enumFld = document.querySelector(`.enum-options[data-k="${key}"]`);
+    if (enumFld) {
+      const act = enumFld.querySelector('.enum-opt.active');
+      if (act) data[key] = act.dataset.v;
+    }
+  });
+  const toolCalls = [{
+    id: 'call_' + Date.now().toString(36),
+    type: 'function',
+    function: { name: fn, arguments: JSON.stringify(data) },
+  }];
+  sendWS({ type: 'reply_tool', id: currentId, target: respondTarget, tool_calls: toolCalls });
+  // optimistic append
+  if (sessions[currentId]) {
+    sessions[currentId].items.push({
+      type: 'msg', role: 'assistant', tool_calls: toolCalls, seq: 'T' + Date.now().toString(36),
+      content: null, addedAt: Date.now(),
+    });
+    renderDetail();
+  }
+  closeDrawer();
+  toast('已发送工具调用：' + fn);
+  sendToolsToServer();
+}
+function closeDrawer() {
+  document.getElementById('drawerOverlay').classList.remove('show');
+  document.getElementById('toolDrawer').classList.remove('show');
+  drawerState = null;
+}
+
+/* ============================================================
+   Actions
+   ============================================================ */
+function toggleAccept() {
+  const s = sessions[currentId]; if (!s) return;
+  sendWS({ type: 'accept_session', id: s.id });
+  s.status = 'accepted';
+  s.acceptedAt = Date.now();
+  s.unread = 0;
+  renderDetail();
+  renderAll();
+  toast('已接受会话，后续消息自动流入');
+}
+function completeSession() {
+  const s = sessions[currentId]; if (!s) return;
+  sendWS({ type: 'complete_session', id: s.id });
+  s.status = 'done';
+  renderDetail();
+  renderAll();
+  toast('会话已完成');
+}
+function manualAutoReply() {
+  const s = sessions[currentId]; if (!s) return;
+  sendWS({ type: 'reply_text', id: s.id, target: respondTarget, mode: 'auto' });
+  s.autoReplied = true;
+  const reply = { type: 'msg', role: 'human', content: timeoutText, autoReply: true, seq: 'A' + Date.now().toString(36), addedAt: Date.now() };
+  s.items.push(reply);
+  renderDetail();
+  renderAll();
+  toast('已对全部待回复请求自动应答');
+}
+
+function setRespondTarget(t) {
+  respondTarget = t;
+  document.getElementById('rbEarliest').classList.toggle('active', t === 'earliest');
+  document.getElementById('rbLatest').classList.toggle('active', t === 'latest');
+  renderDetail();
+}
+
+function sendReply() {
+  const s = sessions[currentId];
+  if (!s || s.status === 'done') { toast(s && s.status === 'done' ? '该会话已完成' : '未选择会话'); return; }
+  const input = document.getElementById('replyInput');
+  const text = input.value.trim();
+  if (!text) { toast('请输入回复内容'); return; }
+
+  // has files?
+  if (pendingFiles.length) {
+    uploadFiles(pendingFiles, (urls) => {
+      const contentArr = [{ type: 'text', text }];
+      urls.forEach(u => {
+        if (u.mime.startsWith('video/')) contentArr.push({ type: 'video_url', video_url: { url: u.url } });
+        else contentArr.push({ type: 'image_url', image_url: { url: u.url } });
+      });
+      doReply(contentArr);
+    });
+    pendingFiles = [];
+    document.getElementById('fileInput').value = '';
+    return;
+  }
+
+  doReply(text);
+}
+let pendingFiles = [];
+
+function doReply(contentOrText) {
+  const s = sessions[currentId];
+  const streamSpeed = 5;
+  const isArr = typeof contentOrText !== 'string';
+  sendWS({ type: isArr ? 'reply_multimodal' : 'reply_text', id: s.id, target: respondTarget, content: contentOrText, streamSpeed });
+  s.items.push({ type: 'msg', role: 'human', content: contentOrText, autoReply: false, seq: 'R' + Date.now().toString(36), addedAt: Date.now() });
+  document.getElementById('replyInput').value = '';
+  document.getElementById('replyInput').style.height = '36px';
+  renderDetail();
+  renderAll();
+  toast('已回复');
+}
+
+function copyTool() {
+  toast('复制功能需要浏览器支持剪贴板');
+}
+
+/* ============================================================
+   File upload
+   ============================================================ */
+function uploadFiles(files, callback) {
+  const results = [];
+  let done = 0;
+  const total = files.length;
+  for (const file of files) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      fetch('/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: e.target.result, filename: file.name }),
+      })
+        .then(r => r.json())
+        .then(data => { results.push(data); done++; if (done === total) callback(results); })
+        .catch(() => { toast('上传失败：' + file.name); done++; if (done === total) callback(results); });
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+/* ============================================================
+   Settings (timeout)
+   ============================================================ */
+function openSettings() {
+  document.getElementById('timeoutToggle').classList.toggle('on', timeoutEnabled);
+  document.getElementById('timeoutSelect').value = String(timeoutSec);
+  document.getElementById('timeoutText').value = timeoutText;
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
+function toggleTimeout() {
+  timeoutEnabled = !timeoutEnabled;
+  document.getElementById('timeoutToggle').classList.toggle('on', timeoutEnabled);
+  saveSettings();
+}
+function setTimeoutSec(v) {
+  timeoutSec = v;
+  renderAll();
+}
+function saveSettings() {
+  const text = document.getElementById('timeoutText').value.trim() || timeoutText;
+  timeoutText = text;
+  timeoutEnabled = document.getElementById('timeoutToggle').classList.contains('on');
+  fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeout_sec: timeoutSec, timeout_text: text }),
+  }).catch(() => {});
+  closeSettings();
+  renderAll();
+  toast('超时设置已保存');
+}
+
+/* ============================================================
+   Utilities
+   ============================================================ */
+function ico(name) {
+  if (name === 'tool') return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+  if (name === 'result') return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  return '';
+}
+function esc(str) { if (typeof str !== 'string') return str; const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+function escAttr(str) { return String(str).replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
+function relTime(ts) {
+  if (!ts) return '';
+  const diff = Date.now() - ts;
+  if (diff < 60e3) return '刚刚';
+  const m = Math.floor(diff / 60e3);
+  if (m < 60) return m + '分钟前';
+  return Math.floor(m / 60) + '小时前';
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(Math.max(el.scrollHeight, 36), 100) + 'px';
+}
+let toastT;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent = document.body.classList.contains('dark') ? '浅色' : '深色';
+}
+
+// placeholder — tools come from server requests; keep registry for display
+function sendToolsToServer() {}
+
+/* ============================================================
+   Heartbeat + timers
+   ============================================================ */
+setInterval(() => {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+}, 25000);
+
+// Lightweight 1s tick: only touch the countdown text and relative timestamps.
+// Never rebuild the whole DOM each second — that re-triggers entry animations
+// and makes the page flash.
+let _relMin = -1;
+setInterval(() => {
+  if (currentId) {
+    const s = sessions[currentId];
+    if (s && s.status === 'accepted' && !s.autoReplied && timeoutEnabled) {
+      tickTimer(s);
+    }
+  }
+  // Refresh relative times only when the minute changes
+  const nowMin = Math.floor(Date.now() / 60000);
+  if (nowMin !== _relMin) {
+    _relMin = nowMin;
+    document.querySelectorAll('#sessionList .sc-time').forEach(el => {
+      const ts = parseInt(el.dataset.ts, 10);
+      if (ts) el.textContent = relTime(ts);
+    });
+  }
+}, 1000);
+
+/* ============================================================
+   Init
+   ============================================================ */
+(async function init() {
+  // load server config
+  fetch('/api/config').then(r => r.json()).then(cfg => {
+    if (cfg) {
+      timeoutSec = cfg.timeout_sec || 180;
+      timeoutText = cfg.timeout_text || timeoutText;
+      renderAll();
+    }
+  }).catch(() => {});
+  connectWS();
+})();
+</script>
+</body>
+</html>

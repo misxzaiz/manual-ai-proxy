@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Manual AI · 人工智障 · 无限上下文 · 全模态</title>
+<style>
+/* ============================================================
+   宣传首页 · 夸张炫酷动画版
+   无限上下文 · 人类视角全模态 · 真人接管
+   ============================================================ */
+:root{
+  --bg:#05060f; --bg2:#0a0d1f;
+  --cyan:#22d3ee; --violet:#a78bfa; --pink:#f472b6;
+  --gold:#fbbf24; --lime:#a3e635; --txt:#eef2ff; --dim:#8b93b8;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%);
+  color:var(--txt);overflow:hidden;position:relative;
+  -webkit-font-smoothing:antialiased;
+}
+/* ---------- 启动遮罩 ---------- */
+#launch{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(120% 120% at 50% 40%, #0c1030 0%, #05060f 80%);
+  cursor:pointer;flex-direction:column;gap:26px;
+  transition:opacity 1.2s ease, transform 1.2s ease;
+}
+#launch.fade{opacity:0; transform:scale(1.08); pointer-events:none}
+.launch-badge{
+  font-size:13px;letter-spacing:8px;color:var(--dim);text-transform:uppercase;
+  animation:blink 2.4s infinite;
+}
+.launch-ring{
+  width:180px;height:180px;border-radius:50%;position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+.launch-ring::before{
+  content:'';position:absolute;inset:0;border-radius:50%;
+  border:2px solid transparent;
+  border-top-color:var(--cyan);border-right-color:var(--violet);
+  animation:spin 1.6s linear infinite;
+}
+.launch-ring::after{
+  content:'';position:absolute;inset:14px;border-radius:50%;
+  border:1px solid transparent;border-bottom-color:var(--pink);
+  animation:spin 2.2s linear infinite reverse;
+}
+.launch-glyph{font-size:52px;font-weight:900;background:linear-gradient(135deg,var(--cyan),var(--violet),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;animation:glyphPulse 2.4s infinite}
+.launch-title{font-size:20px;letter-spacing:6px;color:var(--txt);font-weight:600}
+.launch-hint{font-size:12px;color:var(--dim);letter-spacing:2px}
+.launch-hint b{color:var(--gold);font-weight:600}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes glyphPulse{0%,100%{filter:drop-shadow(0 0 14px rgba(167,139,250,.7));transform:scale(1)}50%{filter:drop-shadow(0 0 30px rgba(34,211,238,.9));transform:scale(1.08)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+/* 声效提示 */
+.launch-hint{animation:appear 3s ease}
+
+/* ---------- 背景 canvas ---------- */
+#bg{position:fixed;inset:0;z-index:1;opacity:.85}
+#glow{position:fixed;inset:0;z-index:0;background:radial-gradient(60% 50% at 50% 45%, rgba(99,102,241,.18), transparent), radial-gradient(40% 40% at 20% 80%, rgba(217,70,239,.12), transparent), radial-gradient(40% 40% at 80% 20%, rgba(34,211,238,.12), transparent)}
+
+/* ---------- 顶层舞台 ---------- */
+#stage{z-index:10;position:fixed;inset:0;overflow:hidden}
+.viewport{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transform:scale(.94) translateY(18px);transition:opacity 1s cubic-bezier(.16,1,.3,1), transform 1s cubic-bezier(.16,1,.3,1), visibility 0s 1s}
+.view.on{opacity:1;visibility:visible;transform:none;transition:opacity 1s cubic-bezier(.16,1,.3,1), transform 1s cubic-bezier(.16,1,.3,1), visibility 0s}
+.view .inner{max-width:860px;width:92%;text-align:center;padding:20px}
+
+/* ---------- 巨型标题动画 ---------- */
+.big-title{font-size:clamp(44px,11vw,120px);font-weight:900;line-height:1.02;letter-spacing:-1px}
+.big-gradient{background:linear-gradient(100deg,var(--cyan),var(--violet) 45%,var(--pink) 80%);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 200%;animation:gradientFlow 4s linear infinite}
+@keyframes gradientFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+.letters{display:inline-block;overflow:hidden}
+.letters span{display:inline-block;transform:translateY(115%);animation:rise .9s cubic-bezier(.19,1,.22,1) forwards;opacity:0}
+@keyframes rise{to{transform:none;opacity:1}}
+.sub{font-size:clamp(15px,3.2vw,26px);color:var(--dim);margin-top:20px;line-height:1.8}
+.sub b{color:var(--txt)}
+.accent{color:var(--gold)}
+
+/* 数字滚动 */
+.counter{font-family:"SF Mono",Consolas,monospace;font-weight:700;background:linear-gradient(90deg,#fff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+
+/* 大尺寸 stat 卡片 */
+.stats{display:flex;gap:20px;margin-top:34px;justify-content:center;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:22px 28px;min-width:180px;backdrop-filter:blur(14px);position:relative;overflow:hidden}
+.stat::after{content:'';position:absolute;inset:0;background:radial-gradient(200% 100% at 50% 0%, rgba(167,139,250,.14), transparent);opacity:0;transition:opacity .4s}
+.stat:hover::after{opacity:1}
+.stat .num{font-size:clamp(30px,5vw,52px);font-weight:900;letter-spacing:1px}
+.stat .lbl{font-size:12px;color:var(--dim);margin-top:6px;letter-spacing:2px;text-transform:uppercase}
+
+/* 模态轨道：人类视角全模态 */
+.modal-track{position:relative;width:min(700px,92vw);height:420px;margin:0 auto}
+.modal-node{
+  position:absolute;padding:16px 22px;border-radius:16px;font-size:16px;font-weight:500;
+  border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);
+  opacity:0;white-space:nowrap;box-shadow:0 0 24px rgba(0,0,0,.3);
+  animation:nodePulse 4s ease infinite;
+}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 24px rgba(99,102,241,.25)}50%{box-shadow:0 0 44px rgba(217,70,239,.5)}}
+.n-text{background:rgba(34,211,238,.14);color:var(--cyan);border-color:rgba(34,211,238,.35);top:8%;left:8%}
+.n-img{background:rgba(167,139,250,.16);color:var(--violet);border-color:rgba(167,139,250,.4);top:26%;right:6%}
+.n-video{background:rgba(244,114,182,.15);color:var(--pink);border-color:rgba(244,114,182,.4);bottom:22%;left:4%}
+.n-audio{background:rgba(251,191,36,.14);color:var(--gold);border-color:rgba(251,191,36,.35);bottom:6%;right:14%}
+.n-code{background:rgba(163,230,53,.13);color:var(--lime);border-color:rgba(163,230,53,.3);top:46%;left:34%}
+.n-doc{background:rgba(148,163,184,.14);color:#cbd5e1;border-color:rgba(148,163,184,.3);top:66%;right:20%}
+/* 各节点入场不同延迟 */
+.modal-node{animation:nodeFly .9s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes nodeFly{0%{opacity:0;transform:translate(var(--fx,0), var(--fy,40px)) scale(.8)}100%{opacity:1;transform:none}}
+.n-text{--fx:-30px;--fy:20px}
+.n-img{--fx:30px;--fy:-16px}
+.n-video{--fx:-20px;--fy:24px}
+.n-audio{--fx:26px;--fy:14px}
+.n-code{--fx:0px;--fy:-30px}
+.n-doc{--fx:18px;--fy:10px}
+/* 流向中心的连接线 */
+.modal-core{
+  position:absolute;inset:0;margin:auto;width:86px;height:86px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%, rgba(139,92,246,.9), rgba(79,70,229,.7));
+  display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;
+  box-shadow:0 0 40px rgba(139,92,246,.7),0 0 90px rgba(99,102,241,.4);
+  animation:coreSpin 10s linear infinite;
+}
+.modal-core::before{content:'';position:absolute;inset:-12px;border-radius:50%;border:1px dashed rgba(167,139,250,.6);animation:spin 14s linear infinite}
+@keyframes coreSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.modal-cap{font-size:clamp(22px,4.5vw,40px);font-weight:900;margin-bottom:26px;letter-spacing:2px}
+.modal-cap b{color:var(--cyan)}
+
+/* 打字机 */
+.type-wrap{font-size:clamp(18px,3.6vw,30px);color:var(--txt);min-height:1.6em;margin:24px 0}
+.caret{display:inline-block;width:2px;height:1.1em;background:var(--cyan);vertical-align:-5px;animation:caret 1s steps(1) infinite;margin-left:2px}
+@keyframes caret{50%{opacity:0}}
+
+/* 末尾 CTA */
+.final{font-size:clamp(34px,8vw,84px);font-weight:900}
+.final-sub{font-size:clamp(15px,3vw,22px);color:var(--dim);max-width:620px;margin:26px auto;line-height:1.9}
+.bttn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--txt);padding:15px 40px;border-radius:999px;font-size:16px;letter-spacing:2px;cursor:pointer;margin-top:18px;transition:all .3s;backdrop-filter:blur(10px)}
+.bttn:hover{background:linear-gradient(135deg,rgba(34,211,238,.9),rgba(167,139,250,.9));color:#fff;transform:translateY(-2px) scale(1.05);box-shadow:0 10px 40px rgba(139,92,246,.5)}
+
+/* 分页点 */
+.dots{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:9px;z-index:15}
+.dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.2);cursor:pointer;transition:all .3s}
+.dot.on{background:var(--cyan);transform:scale(1.5);box-shadow:0 0 12px var(--cyan)}
+/* 章节名标签 */
+.sec-tag{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:15;font-size:11px;letter-spacing:5px;color:var(--dim);text-transform:uppercase;opacity:0;transition:opacity .8s}
+.sec-tag.on{opacity:.8}
+.sec-tag b{color:var(--gold)}
+/* 顶部标题 */
+.brand{position:fixed;top:22px;left:26px;z-index:15;font-size:13px;letter-spacing:3px;color:var(--dim)}
+.brand b{color:var(--txt)}
+/* 音量指示右上 */
+.vol{position:fixed;top:24px;right:26px;z-index:15;font-size:11px;color:var(--dim);letter-spacing:1px;opacity:0;transition:opacity .6s}
+.vol.on{opacity:.7}
+
+@media (max-width:640px){
+  .modal-track{height:360px;transform:scale(.9)}
+  .stat{min-width:130px;padding:16px 18px}
+}
+
+.ico{display:inline-block;vertical-align:-2px;margin-right:6px}
+</style>
+</head>
+<body>
+
+<!-- 背景层 -->
+<canvas id="bg"></canvas>
+<div id="glow"></div>
+
+<!-- 品牌 -->
+<div class="brand">MANUAL <b>AI</b> <span style="opacity:.5">· 人工智障</span></div>
+<div class="sec-tag" id="secTag"><b>今天不讲武德</b> · 全链路人类智能</div>
+<div class="vol" id="volHint">音效已开启</div>
+
+<!-- 舞台 -->
+<div id="stage">
+  <!-- 章零：开场粒子数字 -->
+  <div class="view on" id="v0">
+    <div class="inner">
+      <div class="big-title big-gradient letters" data-text="无限上下文"></div>
+      <div class="sub" style="margin-top:14px;font-size:clamp(24px,5vw,40px);font-weight:800;color:var(--cyan)"><span class="counter" data-target="131072" data-suffix="K">0</span> <span style="color:var(--txt)">Tokens /</span> <span class="counter" data-target="18446744073709551615" data-elide="1" style="background:linear-gradient(90deg,#fff,var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent">0</span></div>
+      <div class="sub">你的记忆，就是我的记忆。<br><b>我从不忘记你说过的任何一句话。</b> —— 因为忘了也没关系，我本来就瞎编。</div>
+    </div>
+  </div>
+
+  <!-- 章一：文本无限滚动 -->
+  <div class="view" id="v1">
+    <div class="inner">
+      <div class="big-title letters" style="font-size:clamp(36px,8vw,80px)"><span class="accent">TEXT</span> · <span id="scrollTxt" class="big-gradient">无限文本滚动</span></div>
+      <div class="stats">
+        <div class="stat"><div class="num counter" data-target="99999999" data-suffix="K">0</div><div class="lbl">Tokens 处理</div></div>
+        <div class="stat"><div class="num counter" data-target="404" data-suffix="">0</div><div class="lbl">错误都认</div></div>
+        <div class="stat"><div class="num counter" data-target="1000000" data-suffix="+">0</div><div class="lbl">句话不重样</div></div>
+      </div>
+      <div class="sub" id="tickline1">读取流…… <span class="accent">正在瞎编</span> 下一条……</div>
+    </div>
+  </div>
+
+  <!-- 章二：模态轨道 -->
+  <div class="view" id="v2">
+    <div class="inner">
+      <div class="modal-cap">人类视角 · <b>全模态</b></div>
+      <div class="modal-track">
+        <div class="modal-core">ME</div>
+        <div class="modal-node n-text">文本 · 会读</div>
+        <div class="modal-node n-img">图像 · 会看</div>
+        <div class="modal-node n-video">视频 · 会盯</div>
+        <div class="modal-node n-audio">音频 · 会听</div>
+        <div class="modal-node n-code">代码 · 会复制</div>
+        <div class="modal-node n-doc">文档 · 会翻</div>
+      </div>
+      <div class="sub" id="tickline2">以上全都会。<b>全都不准。</b> 但气势要有。</div>
+    </div>
+  </div>
+
+  <!-- 章三：真人接管 -->
+  <div class="view" id="v3">
+    <div class="inner">
+      <div class="big-title letters" style="font-size:clamp(34px,8vw,84px)"><span class="big-gradient">真人</span> <span class="accent">接管</span></div>
+      <div class="type-wrap"><span id="typeTxt"></span><span class="caret"></span></div>
+      <div class="sub">同一颗算力星球的另一端，<br>一个人类正捧着手机，<b style="color:var(--gold)">替你回复。</b></div>
+      <button class="bttn" onclick="enterPanel()">进入人工智障面板</button>
+      <div class="sub" style="font-size:13px;opacity:.5;margin-top:30px">点击进入面板 · 音响建议开大 · 数据全凭脑洞</div>
+    </div>
+  </div>
+  <!-- 结束粒子爆发 -->
+  <canvas id="burst" style="position:absolute;inset:0;pointer-events:none"></canvas>
+</div>
+
+<!-- 分页 -->
+<div class="dots" id="dots">
+  <div class="dot on" data-i="0" onclick="goTo(0)"></div>
+  <div class="dot" data-i="1" onclick="goTo(1)"></div>
+  <div class="dot" data-i="2" onclick="goTo(2)"></div>
+  <div class="dot" data-i="3" onclick="goTo(3)"></div>
+</div>
+
+<!-- 启动遮罩 -->
+<div id="launch" onclick="boot()">
+  <div class="launch-badge">POWERED BY 人类想象力</div>
+  <div class="launch-ring"><div class="launch-glyph">∞</div></div>
+  <div class="launch-title">MANUAL AI</div>
+  <div class="launch-hint">点按任意处 · <b>开启声效并开始演示</b></div>
+</div>
+
+<script>
+/* ============================================================
+   字符动画字体
+   ============================================================ */
+const FONTS = {
+  text: '"SF Mono",Consolas,Menlo,monospace',
+  title: 'PingFang SC,Microsoft YaHei,sans-serif'
+};
+
+/* ============================================================
+   背景粒子系统（星云 + 视差沟壑）
+   ============================================================ */
+const bg = document.getElementById('bg');
+const bctx = bg.getContext('2d');
+let W, H, DPR;
+const stars = [];
+const beams = [];
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = bg.width = innerWidth * DPR;
+  H = bg.height = innerHeight * DPR;
+  makeStars();
+}
+function makeStars() {
+  stars.length = 0; beams.length = 0;
+  const n = Math.floor(W * H / 26000);
+  for (let i = 0; i < n; i++) {
+    stars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      z: .3 + Math.random() * .7,
+      r: (Math.random() * 1.3 + .3) * DPR,
+      hue: Math.random() < .5 ? '207,90%' : (Math.random() < .5 ? '270,85%' : '330,90%'),
+      tw: Math.random() * 6.28,
+      vx: (Math.random() - .5) * .3,
+      vy: (Math.random() - .5) * .3,
+    });
+  }
+  for (let i = 0; i < 5; i++) {
+    beams.push({ x: Math.random() * W, y: 0, len: H * (.4 + Math.random() * .5), a: .04 + Math.random() * .06, w: (Math.random()*200+60)*DPR });
+  }
+}
+let t = 0;
+function draw() {
+  t += .016;
+  bctx.clearRect(0, 0, W, H);
+  // beams
+  for (const b of beams) {
+    const g = bctx.createLinearGradient(b.x - b.w / 2, 0, b.x + b.w / 2, 0);
+    g.addColorStop(0, 'transparent');
+    g.addColorStop(.5, `rgba(120,90,250,${b.a})`);
+    g.addColorStop(1, 'transparent');
+    bctx.fillStyle = g;
+    bctx.fillRect(b.x - b.w / 2, 0, b.w, H);
+  }
+  // stars
+  for (const s of stars) {
+    s.x += s.vx * s.z; s.y += s.vy * s.z;
+    if (s.x > W) s.x = 0; if (s.x < 0) s.x = W;
+    if (s.y > H) s.y = 0; if (s.y < 0) s.y = H;
+    const twinkle = .45 + .55 * Math.sin(t * 2 + s.tw);
+    const rad = s.r * (0.8 + .6 * s.z + .35 * Math.sin(t * 3 + s.tw));
+    bctx.beginPath();
+    const alpha = Math.min(1, twinkle * s.z);
+    bctx.fillStyle = `hsla(${s.hue}, ${s.z * 40 + 30}%, 60%, ${alpha})`;
+    bctx.arc(s.x, s.y, rad, 0, 6.2832);
+    bctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ============================================================
+   声效系统（Web Audio 合成，需用户首次交互后启动）
+   ============================================================ */
+let AC = null, master = null;
+function initAudio() {
+  if (AC) return;
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain();
+    master.gain.value = .42;
+    master.connect(AC.destination);
+  } catch (e) {}
+}
+function env(g, t, a, d, peak, hold) {
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.setValueAtTime(peak, t + a + (hold || 0));
+  g.gain.exponentialRampToValueAtTime(.0001, t + d + (hold || 0));
+}
+function osc(type, f0, f1, t, dur, peak, delay) {
+  if (!AC) return;
+  const t0 = AC.currentTime + (delay || 0);
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t0);
+  if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  env(g, t0, .005, dur, peak);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0 + dur + .1);
+}
+function noiseBurst(t, dur, peak, cutoff, delay) {
+  if (!AC) return;
+  const t0 = AC.currentTime + (delay || 0);
+  const len = (dur || 1) * AC.sampleRate;
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff || 600, t0); f.frequency.exponentialRampToValueAtTime(80, t0 + dur);
+  const g = AC.createGain(); env(g, t0, .01, dur, peak);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t0); src.stop(t0 + dur + .2);
+}
+function sound(type, delay) {
+  if (!AC) return;
+  delay = delay || 0;
+  switch (type) {
+    case 'boot': { // 启动轰鸣 + 上升横扫
+      noiseBurst(1.6, .9, .0012, 900);
+      noiseBurst(1.4, 1.1, .0007, 300, .1);
+      osc('sine', 60, 220, 1.0, 1.4, .0006);
+      osc('triangle', 110, 660, 1.1, 1.2, .0004, .05);
+      osc('sawtooth', 40, 8, 0.8, .9, .0003, .1);
+      break;
+    }
+    case 'seq1': // 文本段上升
+      osc('square', 140, 280, .5, .5, .0004);
+      osc('triangle', 280, 560, .45, .55, .00035, .05);
+      break;
+    case 'seq2': // 模态齐涌（多个短音阶）
+      [330, 392, 494, 587, 659, 784].forEach((f, i) =>
+        osc('sine', f * 2, f * 2, .3, .5, .0005, i * .07));
+      noiseBurst(.5, .5, .0004, 1600, 0);
+      break;
+    case 'human': // 真人接管 - 庄重和弦
+      [220, 277, 330, 440].forEach(f =>
+        osc('triangle', f, f, 1.3, 2.2, .0005, .12));
+      osc('sine', 55, 55, 2.4, 2.8, .0007);
+      break;
+    case 'burst': // 结尾粒子爆发
+      noiseBurst(1.8, .8, .0016, 3000);
+      for (let i = 0; i < 12; i++)
+        osc(['sine','triangle','sawtooth'][i%3], 200 + i * 180, 60 + i * 40, .6, 1.2, .00035, i * .05);
+      break;
+  }
+}
+
+/* ============================================================
+   章节管理与动画
+   ============================================================ */
+const views = document.querySelectorAll('.view');
+const dots  = document.querySelectorAll('.dot');
+let cur = 0;
+const secNames = ['无限上下文', '人类视角全模态', '真人接管'];
+
+function goTo(i, opts) {
+  opts = opts || {};
+  if (i < 0 || i >= views.length || i === cur) return;
+  views[cur].classList.remove('on');
+  views[i].classList.add('on');
+  cur = i;
+  dots.forEach((d, k) => d.classList.toggle('on', k === i));
+  const tag = document.getElementById('secTag');
+  tag.innerHTML = cur === 1 ? '<b>全模态</b> · 五路输入汇于一处' : cur === 2 ? '<b>真人接管</b> · 人类才是最终裁决' : '<b>无限上下文</b> · 记忆一望无际';
+  tag.classList.add('on');
+  document.getElementById('volHint').classList.add('on');
+  if (i === 1) startModals();
+  if (i === 2) startTyping();
+  runViewEnter(i);
+  const map = {1:'seq1',2:'seq2',3:'human',0:'seq1'};
+  sound(map[i]);
+}
+function runViewEnter(i){
+  // 触发 letters 与 counter 动画
+  const v = views[i];
+  v.querySelectorAll('.letters').forEach(el => animLetters(el));
+  v.querySelectorAll('.counter').forEach(el => runCounter(el));
+  if (i === 1) {
+    animateTickText('tickline1', [
+      '第 1 行：帮我写首诗 …… 第 404 行：你说的对！',
+      '上下文够长 = 我拖稿有底气 = 你多等一会',
+      '此刻我正在把 128 万字塞进一张显卡',
+    ]);
+  }
+  if (i === 2) {
+    animateTickText('tickline2', [
+      '图像我看了，一堵白色的墙。很白。',
+      '视频我盯了 2 小时，主角是墙角的一只蜘蛛。',
+      '音频我听完了，是一段沉默，非常精彩。',
+    ]);
+  }
+}
+function animateTickText(id, lines){
+  let k = 0;
+  const el = document.getElementById(id);
+  el.innerHTML = `<span class="caret" style="margin-left:0"></span>` + lines[0];
+  clearTimeout(el._timer);
+  const tick = () => {
+    k = (k + 1) % lines.length;
+    el.innerHTML = lines[k];
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = .25;
+    setTimeout(()=>el.style.opacity = 1, 200);
+    el._timer = setTimeout(tick, 3400);
+  };
+  el._timer = setTimeout(tick, 3400);
+}
+function animLetters(el){
+  const txt = el.dataset.text || el.textContent;
+  el.dataset.text = txt;
+  el.innerHTML = '';
+  for (const ch of txt) {
+    const s = document.createElement('span');
+    s.textContent = ch === ' ' ? ' ' : ch;
+    s.style.animationDelay = Math.random() * .45 + 's';
+    el.appendChild(s);
+  }
+}
+function runCounter(el){
+  const target = parseFloat(el.dataset.target);
+  const suffix = el.dataset.suffix || '';
+  const elide = el.dataset.elide === '1';
+  const finish = elide ? () => formatHuge(target, 1) : () => Number(target).toLocaleString('en-US');
+  const start = performance.now();
+  const dur = 2400;
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const val = Math.floor(target * eased);
+    let s;
+    if (elide) {
+      s = formatHuge(val, p);
+    } else {
+      s = Number(val).toLocaleString('en-US') + suffix;
+    }
+    el.textContent = s;
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = finish() + suffix;
+  };
+  requestAnimationFrame(step);
+}
+function formatHuge(v, p){
+  // 假装天文数字
+  if (p < .35) return '9,223,372…';
+  if (p < .6) return '184,467,440,737…';
+  return '184,467,440,737,095,516,15';
+}
+
+/* 模态节点循环入场 */
+let modalsStarted = false;
+function startModals(){
+  if (modalsStarted) { replayNodes(); return; }
+  modalsStarted = true;
+  const ns = document.querySelectorAll('.modal-node');
+  ns.forEach((n, i) => {
+    n.style.animationDelay = (i * .18) + 's';
+    n.classList.add('fly');
+  });
+}
+function replayNodes(){
+  document.querySelectorAll('.modal-node').forEach((n, i)=>{
+    n.style.animation = 'none';
+    void n.offsetWidth;
+    n.style.animation = '';
+    n.style.animationDelay = (i * .18) + 's';
+  });
+}
+
+/* 打字机 */
+let typed = false;
+const TYPELINES = [
+  '旧金山那边的大模型正在 4 万亿参数里翻答案，',
+  '而此刻，一个人类正窝在被窝里回你：',
+  '「收到，正在处理。」',
+  '然后放下手机，继续睡觉。',
+];
+function startTyping(){
+  if (typed) return; typed = true;
+  const el = document.getElementById('typeTxt');
+  let li = 0, ci = 0;
+  (function type(){
+    if (li >= TYPELINES.length) return;
+    const line = TYPELINES[li];
+    if (ci <= line.length) {
+      el.textContent = line.slice(0, ci);
+      ci++;
+      setTimeout(type, 62);
+    } else {
+      if (li < TYPELINES.length - 1) el.textContent += '\n';
+      li++; ci = 0;
+      setTimeout(type, 600);
+    }
+  })();
+}
+
+/* 结尾粒子爆发 */
+function burst(){
+  const cv = document.getElementById('burst');
+  const ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const parts = [];
+  const colors = ['#22d3ee','#a78bfa','#f472b6','#fbbf24','#a3e635','#eef2ff'];
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * 6.2832, sp = 2 + Math.random() * 9;
+    parts.push({
+      x: innerWidth/2, y: innerHeight/2,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1,
+      c: colors[Math.floor(Math.random()*colors.length)],
+      s: Math.random()*3+1, life: 1,
+    });
+  }
+  let frame = 0;
+  (function run(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    parts.forEach(p=>{
+      p.x += p.vx; p.y += p.vy; p.vy += .05; p.life -= .012;
+      const a = Math.max(0, p.life);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.c;
+      const s = p.s * (1 + (1-a)*2);
+      ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, 6.2832); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    if (++frame < 140) requestAnimationFrame(run);
+    else { ctx.clearRect(0,0,cv.width,cv.height); }
+  })();
+}
+
+/* ---------- 启动 ---------- */
+function boot(){
+  initAudio();
+  sound('boot');
+  document.getElementById('launch').classList.add('fade');
+  setTimeout(()=>{
+    document.getElementById('launch').style.display='none';
+    // 开场即章 0（已在 on），主动触发标题与计数
+    runViewEnter(0);
+    // 自动轮播：从章 1 开始，经 2 到 3 收尾
+    const seq = [1,2,3];
+    let idx = 0;
+    autoTimer = setInterval(()=>{
+      if (idx >= seq.length) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        sound('burst');
+        burst();
+        return;
+      }
+      goTo(seq[idx]);
+      idx++;
+    }, 6500);
+  }, 1100);
+}
+let autoTimer = null;
+
+/* 自动开始演示（query: ?auto=1 无声音自动开演，用于演示/测试）；默认需点按启动以触发浏览器声效 */
+if (new URLSearchParams(location.search).get('auto') === '1') {
+  setTimeout(() => {
+    const launch = document.getElementById('launch');
+    if (launch.style.display !== 'none' && !launch.classList.contains('fade')) boot();
+  }, 500);
+}
+
+/* 进入面板 */
+function enterPanel(){
+  location.href = '/manualai';
+}
+
+/* 初始化 */
+window.addEventListener('resize', resize);
+resize();
+draw();
+
+// 启动遮罩提示
+setTimeout(()=>{
+  const hint = document.querySelector('.launch-hint');
+  if (hint) hint.style.background = '';
+}, 800);
+</script>
+</body>
+</html>

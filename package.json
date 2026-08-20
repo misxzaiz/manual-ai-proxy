@@ -1,0 +1,14 @@
+{
+  "name": "manual-ai-proxy",
+  "version": "1.0.0",
+  "description": "OpenAI-compatible Chat API that routes requests to a human-operated web panel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.16.0"
+  }
+}

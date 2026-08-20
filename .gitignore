@@ -1,0 +1,17 @@
+# 依赖
+node_modules/
+
+# 上传文件（运行时生成）
+public/uploads/
+
+# 日志与临时
+*.log
+/tmp/
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*~
